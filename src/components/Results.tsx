@@ -3,18 +3,18 @@ import { AIRPODS_PRO_PRICE_USD, COFFEE_PRICE_USD, IPHONE_DUO_PRICE_USD } from '.
 import type { CourseBreakdown, TermResult } from '../lib/calculations.ts'
 import {
   formatClassroomSpan,
-  formatHourCount,
   formatMoney,
   formatPercent,
   formatPlain,
   formatQuantity,
 } from '../lib/format.ts'
 import { EquivalentArt } from './Icons.tsx'
+import { FactStack } from './FactStack.tsx'
 import { Puppy } from './Puppy.tsx'
 
 const CHART_COLORS = [
-  { fill: '#75BCE0', hover: '#5EA5CA' },
-  { fill: '#A39BCF', hover: '#8D84BC' },
+  { fill: 'var(--color-blue)', hover: 'var(--color-blue-hover)' },
+  { fill: 'var(--color-lavender)', hover: 'var(--color-lavender-hover)' },
   { fill: '#F4CD46', hover: '#DDB638' },
   { fill: '#95918B', hover: '#7D7973' },
   { fill: '#C4B6A6', hover: '#A89886' },
@@ -28,97 +28,103 @@ type ResultsProps = {
   onHome: () => void
 }
 
+function shownMoney(value: number | null): string {
+  return value === null ? 'Unavailable' : formatMoney(value)
+}
+
+function equivalentCount(quantity: number, singular: string, plural: string): string {
+  const label = formatQuantity(quantity) === '1.0' ? singular : plural
+  return `${formatQuantity(quantity)} ${label}`
+}
+
 export function Results({ result, onEdit, onStartTimer, onHome }: ResultsProps) {
-  const busiest = leaders(result.courses, (course) => course.termHours)
-  const densest = leaders(result.courses, (course) => course.hoursPerCredit)
   const creditCoffees = result.averageCostPerCredit / COFFEE_PRICE_USD
+  const hourCoffees = result.hourlyTuition === null ? null : result.hourlyTuition / COFFEE_PRICE_USD
+  const weekBuds = result.tuitionPerWeek / AIRPODS_PRO_PRICE_USD
+  const termPhones = result.totalTuition / IPHONE_DUO_PRICE_USD
 
   return (
     <article className="results">
-      <section className="story results-hero">
+      <section className="story money">
         <div>
           <h1 className="type-h1">One hour in class costs you...</h1>
           <p className="hero-figure" data-testid="hourly-tuition">
-            {formatMoney(result.hourlyTuition)}
+            {shownMoney(result.hourlyTuition)}
           </p>
+          {hourCoffees !== null && (
+            <p className="compare-line">≈ {equivalentCount(hourCoffees, 'cup of coffee', 'cups of coffee')}</p>
+          )}
         </div>
-        <aside className="mascot mascot--result">
-          <Puppy mood="hungry" />
+        <aside className="money__art money__art--dog">
+          <Puppy mood="idle" className="puppy--idle-motion puppy--glance" />
         </aside>
       </section>
 
-      <section className="story" aria-labelledby="credit-title">
-        <h2 id="credit-title" className="type-h1">
-          One academic credit costs you...
-        </h2>
-        <p className="hero-figure" data-testid="credit-cost">
-          {formatMoney(result.averageCostPerCredit)}
-        </p>
-        <p className="credit-coffee">
-          <span className="credit-coffee__art">
-            <EquivalentArt id="coffee" />
-          </span>
-          <span>
-            {formatQuantity(creditCoffees)} cups of coffee
-          </span>
-        </p>
+      <section className="story money money--flip" aria-labelledby="credit-title">
+        <aside className="money__art money__art--coffee" aria-hidden="true">
+          <EquivalentArt id="coffee" />
+        </aside>
+        <div>
+          <h2 id="credit-title" className="type-h1">
+            One academic credit costs you...
+          </h2>
+          <p className="hero-figure" data-testid="credit-cost">
+            {formatMoney(result.averageCostPerCredit)}
+          </p>
+          <p className="compare-line">≈ {equivalentCount(creditCoffees, 'cup of coffee', 'cups of coffee')}</p>
+        </div>
       </section>
 
-      <section className="story compare" aria-labelledby="compare-title">
-        <h2 id="compare-title" className="type-h1">
-          What else could you buy?
-        </h2>
-        <ul className="equivalents">
-          <li className="equivalent" data-testid="equivalent-coffee">
-            <h3>One hour</h3>
-            <div className="equivalent__art">
-              <EquivalentArt id="coffee" />
-            </div>
-            <strong>{formatQuantity(result.hourlyTuition / COFFEE_PRICE_USD)}</strong>
-            <span>Cups of coffee</span>
-          </li>
-          <li className="equivalent" data-testid="equivalent-airpods">
-            <h3>One week</h3>
-            <div className="equivalent__art">
-              <EquivalentArt id="airpods" />
-            </div>
-            <strong>{formatQuantity(result.totalTuition / result.weeks / AIRPODS_PRO_PRICE_USD)}</strong>
-            <span>AirPods Pro</span>
-          </li>
-          <li className="equivalent" data-testid="equivalent-phone">
-            <h3>One term</h3>
-            <div className="equivalent__art">
-              <EquivalentArt id="phone" />
-            </div>
-            <strong>{formatQuantity(result.totalTuition / IPHONE_DUO_PRICE_USD)}</strong>
-            <span>iPhone Duos</span>
-          </li>
-        </ul>
+      <section className="story money" aria-labelledby="week-title">
+        <div>
+          <h2 id="week-title" className="type-h1">
+            One week of school costs you...
+          </h2>
+          <p className="hero-figure" data-testid="weekly-tuition">
+            {formatMoney(result.tuitionPerWeek)}
+          </p>
+          <p className="compare-line">
+            ≈ {equivalentCount(weekBuds, 'pair of AirPods Pro', 'pairs of AirPods Pro')}
+          </p>
+        </div>
+        <aside className="money__art money__art--airpods" aria-hidden="true">
+          <EquivalentArt id="airpods" />
+        </aside>
+      </section>
+
+      <section className="story money money--flip" aria-labelledby="term-title">
+        <aside className="money__art money__art--phone" aria-hidden="true">
+          <EquivalentArt id="phone" />
+        </aside>
+        <div>
+          <h2 id="term-title" className="type-h1">
+            Your entire term costs you...
+          </h2>
+          <p className="hero-figure" data-testid="term-tuition">
+            {formatMoney(result.totalTuition)}
+          </p>
+          <p className="compare-line">≈ {equivalentCount(termPhones, 'iPhone Duo', 'iPhone Duos')}</p>
+        </div>
       </section>
 
       <section className="story allocation-section" aria-labelledby="allocation-title">
         <h2 id="allocation-title" className="type-h1">
           Where does your money go?
         </h2>
-        <AllocationChart courses={result.courses} totalTuition={result.totalTuition} />
+        {result.hasTime && <ChartHint />}
+        {result.hasTime ? (
+          <AllocationChart courses={result.courses} totalTuition={result.totalTuition} />
+        ) : (
+          <p className="estimate-note">Unavailable</p>
+        )}
       </section>
 
       <section className="story story--facts" aria-labelledby="facts-title">
         <h2 id="facts-title" className="type-h1">
           Your term in numbers
         </h2>
-        <div className="facts">
-          <article className="fact">
-            <p>Most classroom time</p>
-            <h3>{joinNames(busiest.map((course) => course.name))}</h3>
-            <p>{formatClassroomSpan(busiest[0].termHours)} this term</p>
-          </article>
-          <article className="fact fact--lavender">
-            <p>Most class time per credit</p>
-            <h3>{joinNames(densest.map((course) => course.name))}</h3>
-            <p>{formatHourCount(densest[0].hoursPerCredit)} per credit</p>
-          </article>
-        </div>
+        <p className="chart-hint">Click the card to see the next fun fact.</p>
+        <FactStack result={result} />
       </section>
 
       <section className="receipt" aria-labelledby="receipt-title">
@@ -143,11 +149,17 @@ export function Results({ result, onEdit, onStartTimer, onHome }: ResultsProps) 
             <dd>{formatPlain(result.totalCredits, Number.isInteger(result.totalCredits) ? 0 : 1)}</dd>
           </div>
           <div>
-            <dt>Weekly classroom time</dt>
-            <dd>{formatClassroomSpan(result.weeklyHours)}</dd>
+            <dt>Weekly scheduled class time</dt>
+            <dd>{formatClassroomSpan(result.scheduledWeeklyMinutes / 60)}</dd>
           </div>
+          {result.hasAsync && (
+            <div>
+              <dt>Weekly estimated async time</dt>
+              <dd>{formatClassroomSpan(result.asyncWeeklyMinutes / 60)}</dd>
+            </div>
+          )}
           <div>
-            <dt>Total classroom time</dt>
+            <dt>Total instructional time</dt>
             <dd>{formatClassroomSpan(result.totalHours)}</dd>
           </div>
           <div>
@@ -160,23 +172,32 @@ export function Results({ result, onEdit, onStartTimer, onHome }: ResultsProps) 
           </div>
           <div>
             <dt>Average cost per hour</dt>
-            <dd>{formatMoney(result.hourlyTuition)}</dd>
+            <dd>{shownMoney(result.hourlyTuition)}</dd>
           </div>
           <div>
             <dt>Average cost per minute</dt>
-            <dd>{formatMoney(result.minuteTuition)}</dd>
+            <dd>{shownMoney(result.minuteTuition)}</dd>
           </div>
         </dl>
-        <div className="results__nav">
-          <button type="button" className="btn btn--primary" onClick={onStartTimer}>
-            Start class timer <span aria-hidden="true">→</span>
-          </button>
-          <button type="button" className="text-btn" onClick={onEdit}>
-            Edit my answers
-          </button>
-          <button type="button" className="text-btn" onClick={onHome}>
-            Back to home
-          </button>
+        <div className="receipt__footer">
+          {result.hasTime && (
+            <>
+              <p className="receipt__timer-note">
+                Start the timer when class begins and watch your tuition tick away in real time.
+              </p>
+              <button type="button" className="btn btn--primary" onClick={onStartTimer}>
+                Start class timer <span aria-hidden="true">→</span>
+              </button>
+            </>
+          )}
+          <div className="receipt__links">
+            <button type="button" className="text-btn" onClick={onEdit}>
+              Edit my answers
+            </button>
+            <button type="button" className="text-btn" onClick={onHome}>
+              Back to home
+            </button>
+          </div>
         </div>
       </section>
     </article>
@@ -220,7 +241,7 @@ function AllocationChart({
                 strokeWidth="1.5"
                 tabIndex={0}
                 role="button"
-                aria-label={`${slice.name}, ${formatPercent(slice.share)}, ${formatMoney(slice.allocation)}`}
+                aria-label={`${sliceLabel(slice)}, ${formatPercent(slice.share)}, ${formatMoney(slice.allocation)}`}
                 onPointerDown={(event) => {
                   pointerRef.current = event.pointerType
                 }}
@@ -257,6 +278,7 @@ function AllocationChart({
               style={{ left: `${anchor.labelX}%`, top: `${anchor.labelY}%` }}
             >
               <strong>{active.name}</strong>
+              {active.async && <span>Async</span>}
               <span>{formatPercent(active.share)}</span>
               <span>{formatMoney(active.allocation)}</span>
             </div>
@@ -293,15 +315,24 @@ function centerSize(totalTuition: number): string {
   return 'min(2rem, 8cqi)'
 }
 
-function leaders(courses: CourseBreakdown[], value: (course: CourseBreakdown) => number) {
-  const best = Math.max(...courses.map(value))
-  return courses.filter((course) => Math.abs(value(course) - best) < 1e-9)
+function ChartHint() {
+  const [coarse, setCoarse] = useState(false)
+  useEffect(() => {
+    const query = window.matchMedia('(hover: none), (pointer: coarse)')
+    const update = () => setCoarse(query.matches)
+    update()
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
+  return (
+    <p className="chart-hint">
+      {coarse ? 'Tap a slice to see more details.' : 'Hover over a slice to see more details.'}
+    </p>
+  )
 }
 
-function joinNames(names: string[]): string {
-  if (names.length <= 1) return names[0] ?? ''
-  if (names.length === 2) return `${names[0]} and ${names[1]}`
-  return `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`
+function sliceLabel(course: CourseBreakdown): string {
+  return course.async ? `${course.name}, async` : course.name
 }
 
 function buildSlices(courses: CourseBreakdown[]): Slice[] {

@@ -1,5 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { emptyCourse, validateStep, withoutBlankCourses } from '../lib/answers.ts'
+import {
+  emptyCourse,
+  resetAsyncEstimate,
+  setCourseCredits,
+  setNoScheduledMeetingTime,
+  setWeeklyMinutes,
+  validateStep,
+  withoutBlankCourses,
+} from '../lib/answers.ts'
 import type { Answers, FieldErrors, StepIndex } from '../types.ts'
 import { Puppy, type PuppyMood } from './Puppy.tsx'
 
@@ -217,8 +225,8 @@ export function Onboarding({ answers, step, onAnswers, onStep, onComplete, onHom
               <div className="course-table" role="table" aria-describedby="minutes-help">
                 <div className="course-table__head" role="row">
                   <span role="columnheader">Course name</span>
-                  <span role="columnheader">Minutes / week</span>
                   <span role="columnheader">Credits</span>
+                  <span role="columnheader">Minutes / week</span>
                   <span className="sr-only" role="columnheader">
                     Remove
                   </span>
@@ -241,20 +249,6 @@ export function Onboarding({ answers, step, onAnswers, onStep, onComplete, onHom
                         onChange={(event) => updateCourse(course.id, { name: event.target.value })}
                       />
                       <input
-                        id={`course-${course.id}-minutes`}
-                        role="cell"
-                        aria-label="Minutes per week"
-                        inputMode="decimal"
-                        autoComplete="off"
-                        placeholder={index === 0 ? 'e.g. 250' : undefined}
-                        value={course.weeklyMinutes}
-                        aria-invalid={minuteError ? true : undefined}
-                        aria-describedby={minuteError ? `course-${course.id}-minutes-error` : undefined}
-                        onChange={(event) =>
-                          updateCourse(course.id, { weeklyMinutes: event.target.value })
-                        }
-                      />
-                      <input
                         id={`course-${course.id}-credits`}
                         role="cell"
                         aria-label="Credits"
@@ -264,7 +258,30 @@ export function Onboarding({ answers, step, onAnswers, onStep, onComplete, onHom
                         value={course.credits}
                         aria-invalid={creditError ? true : undefined}
                         aria-describedby={creditError ? `course-${course.id}-credits-error` : undefined}
-                        onChange={(event) => updateCourse(course.id, { credits: event.target.value })}
+                        onChange={(event) =>
+                          updateCourse(course.id, setCourseCredits(course, event.target.value))
+                        }
+                      />
+                      <input
+                        id={`course-${course.id}-minutes`}
+                        role="cell"
+                        aria-label={course.noScheduledMeetingTime ? 'Estimated minutes per week' : 'Minutes per week'}
+                        inputMode="decimal"
+                        autoComplete="off"
+                        placeholder={index === 0 ? 'e.g. 250' : undefined}
+                        value={course.weeklyMinutes}
+                        aria-invalid={minuteError ? true : undefined}
+                        aria-describedby={
+                          [
+                            minuteError ? `course-${course.id}-minutes-error` : '',
+                            course.noScheduledMeetingTime ? `course-${course.id}-async-note` : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' ') || undefined
+                        }
+                        onChange={(event) =>
+                          updateCourse(course.id, setWeeklyMinutes(course, event.target.value))
+                        }
                       />
                       <button
                         type="button"
@@ -279,6 +296,34 @@ export function Onboarding({ answers, step, onAnswers, onStep, onComplete, onHom
                       >
                         ×
                       </button>
+                      <label className="course-async" htmlFor={`course-${course.id}-async`}>
+                        <input
+                          id={`course-${course.id}-async`}
+                          type="checkbox"
+                          checked={course.noScheduledMeetingTime}
+                          onChange={(event) =>
+                            updateCourse(course.id, setNoScheduledMeetingTime(course, event.target.checked))
+                          }
+                        />
+                        No scheduled meeting time
+                      </label>
+                      {course.noScheduledMeetingTime && (
+                        <p className="course-async__note" id={`course-${course.id}-async-note`}>
+                          Estimated at 1 hour per credit per week. Edit if needed.
+                          {course.estimateOverridden && (
+                            <>
+                              {' '}
+                              <button
+                                type="button"
+                                className="text-btn course-async__reset"
+                                onClick={() => updateCourse(course.id, resetAsyncEstimate(course))}
+                              >
+                                Reset estimate
+                              </button>
+                            </>
+                          )}
+                        </p>
+                      )}
                       {nameError && (
                         <p className="field__error course-row__error" id={`course-${course.id}-name-error`} role="alert">
                           {nameError}

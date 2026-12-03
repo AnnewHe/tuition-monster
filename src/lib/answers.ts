@@ -7,6 +7,10 @@ export function emptyCourse(): CourseDraft {
     name: '',
     weeklyMinutes: '',
     credits: '',
+    noScheduledMeetingTime: false,
+    manualWeeklyMinutes: '',
+    asyncMinutes: '',
+    estimateOverridden: false,
   }
 }
 
@@ -20,7 +24,7 @@ export function emptyAnswers(): Answers {
 
 /** Blank starter rows stay empty. Rows the user actually filled are left as saved. */
 function withStarterRows(courses: CourseDraft[]): CourseDraft[] {
-  const entered = courses.some((course) => course.name.trim() || course.weeklyMinutes.trim())
+  const entered = courses.some((course) => courseStarted(course))
   if (entered) return courses
   const next = [...courses]
   while (next.length < 3) next.push(emptyCourse())
@@ -36,10 +40,78 @@ export function parseNumber(value: string): number | null {
   return number
 }
 
-export function enteredCourses(answers: Answers): CourseDraft[] {
-  return answers.courses.filter(
-    (course) => course.name.trim() || course.weeklyMinutes.trim() || course.credits.trim(),
+function courseStarted(course: CourseDraft): boolean {
+  return Boolean(
+    course.name.trim() ||
+      course.weeklyMinutes.trim() ||
+      course.credits.trim() ||
+      course.manualWeeklyMinutes?.trim() ||
+      course.noScheduledMeetingTime,
   )
+}
+
+export function enteredCourses(answers: Answers): CourseDraft[] {
+  return answers.courses.filter((course) => courseStarted(course))
+}
+
+/** Display string for credits × 60. The calculator uses the raw product. */
+export function estimatedWeeklyMinutes(credits: string): string {
+  const value = parseNumber(credits)
+  if (value === null || value <= 0) return ''
+  const minutes = Math.round(value * 60 * 1000) / 1000
+  return String(minutes)
+}
+
+export function setNoScheduledMeetingTime(course: CourseDraft, checked: boolean): CourseDraft {
+  if (checked === course.noScheduledMeetingTime) return course
+  if (checked) {
+    const custom = course.estimateOverridden === true && (course.asyncMinutes ?? '') !== ''
+    const estimate = custom ? course.asyncMinutes : estimatedWeeklyMinutes(course.credits)
+    return {
+      ...course,
+      noScheduledMeetingTime: true,
+      manualWeeklyMinutes: course.weeklyMinutes,
+      weeklyMinutes: estimate,
+      asyncMinutes: estimate,
+      estimateOverridden: custom,
+    }
+  }
+  return {
+    ...course,
+    noScheduledMeetingTime: false,
+    asyncMinutes: course.weeklyMinutes,
+    weeklyMinutes: course.manualWeeklyMinutes ?? '',
+  }
+}
+
+export function setCourseCredits(course: CourseDraft, credits: string): CourseDraft {
+  if (!course.noScheduledMeetingTime || course.estimateOverridden) {
+    return { ...course, credits }
+  }
+  const estimate = estimatedWeeklyMinutes(credits)
+  return { ...course, credits, weeklyMinutes: estimate, asyncMinutes: estimate }
+}
+
+export function setWeeklyMinutes(course: CourseDraft, weeklyMinutes: string): CourseDraft {
+  if (!course.noScheduledMeetingTime) {
+    return { ...course, weeklyMinutes, manualWeeklyMinutes: weeklyMinutes }
+  }
+  return {
+    ...course,
+    weeklyMinutes,
+    asyncMinutes: weeklyMinutes,
+    estimateOverridden: true,
+  }
+}
+
+export function resetAsyncEstimate(course: CourseDraft): CourseDraft {
+  const estimate = estimatedWeeklyMinutes(course.credits)
+  return {
+    ...course,
+    weeklyMinutes: estimate,
+    asyncMinutes: estimate,
+    estimateOverridden: false,
+  }
 }
 
 /** Drop completely empty rows once the user has started another course. */
@@ -50,8 +122,8 @@ export function withoutBlankCourses(answers: Answers): Answers {
 }
 
 /**
- * Accept the current shape, and older saves that stored credits plus
- * meetings-per-week and minutes-per-meeting. Credits are ignored.
+ * Accept the current shape, and older saves that stored meetings-per-week
+ * and minutes-per-meeting. Missing async flags stay off.
  * Weekly minutes are restored directly, or rebuilt as meetings × minutes.
  */
 export function normalizeAnswers(value: unknown): Answers | null {
@@ -89,7 +161,25 @@ function normalizeCourse(value: unknown): CourseDraft | null {
   }
 
   const credits = typeof course.credits === 'string' ? course.credits : ''
-  return { id: course.id, name: course.name, weeklyMinutes, credits }
+  const noScheduledMeetingTime = course.noScheduledMeetingTime === true
+  const manualWeeklyMinutes = typeof course.manualWeeklyMinutes === 'string' ? course.manualWeeklyMinutes : ''
+  const asyncMinutes = typeof course.asyncMinutes === 'string' ? course.asyncMinutes : ''
+  const estimateOverridden =
+    course.estimateOverridden === true ||
+    (noScheduledMeetingTime &&
+      course.estimateOverridden !== false &&
+      weeklyMinutes !== '' &&
+      weeklyMinutes !== estimatedWeeklyMinutes(credits))
+  return {
+    id: course.id,
+    name: course.name,
+    weeklyMinutes,
+    credits,
+    noScheduledMeetingTime,
+    manualWeeklyMinutes,
+    asyncMinutes: noScheduledMeetingTime ? asyncMinutes || weeklyMinutes : asyncMinutes,
+    estimateOverridden,
+  }
 }
 
 export function validateStep(step: StepIndex, answers: Answers): FieldErrors {
@@ -147,6 +237,7 @@ export function toTermResult(answers: Answers): TermResult | null {
     name: course.name.trim(),
     weeklyMinutes: parseNumber(course.weeklyMinutes) ?? 0,
     credits: parseNumber(course.credits) ?? 0,
+    noScheduledMeetingTime: course.noScheduledMeetingTime === true,
   }))
 
   return calculateTerm(tuition, weeks, courses)

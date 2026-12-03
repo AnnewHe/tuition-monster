@@ -3,6 +3,7 @@ export type CourseInput = {
   name: string
   weeklyMinutes: number
   credits: number
+  noScheduledMeetingTime?: boolean
 }
 
 export type CourseBreakdown = {
@@ -10,6 +11,7 @@ export type CourseBreakdown = {
   name: string
   weeklyMinutes: number
   credits: number
+  async: boolean
   termMinutes: number
   termHours: number
   hoursPerCredit: number
@@ -24,11 +26,15 @@ export type TermResult = {
   weeklyHours: number
   totalMinutes: number
   totalHours: number
-  hourlyTuition: number
-  minuteTuition: number
+  hourlyTuition: number | null
+  minuteTuition: number | null
+  hasTime: boolean
   tuitionPerWeek: number
   totalCredits: number
   averageCostPerCredit: number
+  scheduledWeeklyMinutes: number
+  asyncWeeklyMinutes: number
+  hasAsync: boolean
   courses: CourseBreakdown[]
 }
 
@@ -37,9 +43,17 @@ function usable(value: number): boolean {
 }
 
 /**
+ * Effective minutes are the value the user kept: a scheduled meeting time,
+ * the credits × 60 estimate, or a custom asynchronous estimate.
+ */
+export function effectiveWeeklyMinutes(course: CourseInput): number {
+  return course.weeklyMinutes
+}
+
+/**
  * Every course shares one hourly rate and one per-minute rate.
- * Tuition is split only by classroom time: allocation = T * m_i / M.
- * That equals the course's term hours times the shared hourly rate.
+ * Tuition is split by instructional time: allocation = T * m_i / M.
+ * Async minutes are credits × 60. Cost per credit stays total tuition / total credits.
  */
 export function calculateTerm(
   totalTuition: number,
@@ -47,24 +61,40 @@ export function calculateTerm(
   courses: CourseInput[],
 ): TermResult | null {
   if (!usable(totalTuition) || !usable(weeks) || courses.length === 0) return null
-  if (courses.some((course) => !usable(course.weeklyMinutes) || !usable(course.credits))) return null
+  if (
+    courses.some(
+      (course) =>
+        !usable(course.credits) ||
+        !Number.isFinite(course.weeklyMinutes) ||
+        course.weeklyMinutes < 0,
+    )
+  ) {
+    return null
+  }
 
-  const weeklyMinutes = courses.reduce((sum, course) => sum + course.weeklyMinutes, 0)
-  if (!usable(weeklyMinutes)) return null
+  const weeklyMinutes = courses.reduce((sum, course) => sum + effectiveWeeklyMinutes(course), 0)
+  if (!Number.isFinite(weeklyMinutes) || weeklyMinutes < 0) return null
+  const hasTime = weeklyMinutes > 0
+  const scheduledWeeklyMinutes = courses.reduce(
+    (sum, course) => sum + (course.noScheduledMeetingTime ? 0 : course.weeklyMinutes),
+    0,
+  )
+  const asyncWeeklyMinutes = courses.reduce(
+    (sum, course) => sum + (course.noScheduledMeetingTime ? course.weeklyMinutes : 0),
+    0,
+  )
 
   const weeklyHours = weeklyMinutes / 60
   const totalMinutes = weeklyMinutes * weeks
   const totalHours = totalMinutes / 60
-  if (!usable(totalHours) || !usable(totalMinutes)) return null
-
-  const hourlyTuition = totalTuition / totalHours
-  const minuteTuition = totalTuition / totalMinutes
+  const hourlyTuition = hasTime ? totalTuition / totalHours : null
+  const minuteTuition = hasTime ? totalTuition / totalMinutes : null
   const totalCredits = courses.reduce((sum, course) => sum + course.credits, 0)
   const tuitionPerWeek = totalTuition / weeks
   const averageCostPerCredit = totalTuition / totalCredits
   if (
-    !Number.isFinite(hourlyTuition) ||
-    !Number.isFinite(minuteTuition) ||
+    (hourlyTuition !== null && !Number.isFinite(hourlyTuition)) ||
+    (minuteTuition !== null && !Number.isFinite(minuteTuition)) ||
     !Number.isFinite(tuitionPerWeek) ||
     !Number.isFinite(averageCostPerCredit)
   ) {
@@ -72,16 +102,18 @@ export function calculateTerm(
   }
 
   const breakdowns = courses.map((course) => {
-    const share = course.weeklyMinutes / weeklyMinutes
-    const allocation = totalTuition * share
-    const termHours = (course.weeklyMinutes * weeks) / 60
+    const minutes = effectiveWeeklyMinutes(course)
+    const share = hasTime ? minutes / weeklyMinutes : 0
+    const allocation = hasTime ? totalTuition * share : 0
+    const termHours = (minutes * weeks) / 60
     const hoursPerCredit = termHours / course.credits
     return {
       id: course.id,
       name: course.name,
-      weeklyMinutes: course.weeklyMinutes,
+      weeklyMinutes: minutes,
       credits: course.credits,
-      termMinutes: course.weeklyMinutes * weeks,
+      async: course.noScheduledMeetingTime === true,
+      termMinutes: minutes * weeks,
       termHours,
       hoursPerCredit,
       share,
@@ -101,6 +133,10 @@ export function calculateTerm(
     tuitionPerWeek,
     totalCredits,
     averageCostPerCredit,
+    scheduledWeeklyMinutes,
+    asyncWeeklyMinutes,
+    hasAsync: courses.some((course) => course.noScheduledMeetingTime === true),
+    hasTime,
     courses: breakdowns,
   }
 }

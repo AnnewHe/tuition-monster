@@ -125,7 +125,7 @@ export default function App() {
           onHome={goHome}
         />
       )}
-      {screen === 'timer' && result && (
+      {screen === 'timer' && result && result.minuteTuition !== null && (
         <ClassTimer
           minuteTuition={result.minuteTuition}
           onReceipt={() => confirmLeave(() => setScreen('results'))}

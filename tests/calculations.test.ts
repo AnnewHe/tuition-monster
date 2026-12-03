@@ -7,8 +7,17 @@ import {
   coffeePrice,
   phonePrice,
 } from '../src/config/equivalents.ts'
-import { normalizeAnswers, toTermResult } from '../src/lib/answers.ts'
-import { calculateTerm, consumedTuition } from '../src/lib/calculations.ts'
+import {
+  estimatedWeeklyMinutes,
+  normalizeAnswers,
+  resetAsyncEstimate,
+  setCourseCredits,
+  setNoScheduledMeetingTime,
+  setWeeklyMinutes,
+  toTermResult,
+} from '../src/lib/answers.ts'
+import { termFacts } from '../src/lib/facts.ts'
+import { calculateTerm, consumedTuition, effectiveWeeklyMinutes } from '../src/lib/calculations.ts'
 import {
   elapsedMs,
   pauseStopwatch,
@@ -117,6 +126,10 @@ test('older credit and meeting saves migrate to weekly minutes', () => {
   assert.ok(migrated)
   assert.equal(migrated.courses[0].weeklyMinutes, '160')
   assert.equal(migrated.courses[0].credits, '5')
+  assert.equal(migrated.courses[0].noScheduledMeetingTime, false)
+  assert.equal(migrated.courses[0].manualWeeklyMinutes, '')
+  assert.equal(migrated.courses[0].asyncMinutes, '')
+  assert.equal(migrated.courses[0].estimateOverridden, false)
   const kept = toTermResult(migrated)
   assert.ok(kept)
   assert.equal(kept.weeklyMinutes, 160)
@@ -179,4 +192,134 @@ test('incomplete answers do not produce a result', () => {
   assert.equal(calculateTerm(100, 10, []), null)
   assert.equal(calculateTerm(100, 0, [{ id: 'x', name: 'Draft', weeklyMinutes: 50, credits: 3 }]), null)
   assert.equal(calculateTerm(100, 10, [{ id: 'x', name: 'Draft', weeklyMinutes: 50, credits: 0 }]), null)
+  assert.equal(
+    toTermResult({
+      tuition: '1000',
+      weeks: '10',
+      courses: [
+        {
+          id: 'a',
+          name: 'Online',
+          weeklyMinutes: '',
+          credits: '',
+          noScheduledMeetingTime: true,
+          manualWeeklyMinutes: '',
+        },
+      ],
+    }),
+    null,
+  )
+})
+
+test('async courses use one hour per credit and keep one hourly rate', () => {
+  const scheduled = {
+    id: 'a',
+    name: 'Calc',
+    weeklyMinutes: '250',
+    credits: '5',
+    noScheduledMeetingTime: false,
+    manualWeeklyMinutes: '',
+    asyncMinutes: '',
+    estimateOverridden: false,
+  }
+  const checked = setNoScheduledMeetingTime(scheduled, true)
+  assert.equal(checked.weeklyMinutes, '300')
+  assert.equal(checked.manualWeeklyMinutes, '250')
+  assert.equal(checked.estimateOverridden, false)
+  const recosted = setCourseCredits(checked, '3')
+  assert.equal(recosted.weeklyMinutes, '180')
+  const custom = setWeeklyMinutes(recosted, '200')
+  assert.equal(custom.estimateOverridden, true)
+  assert.equal(setCourseCredits(custom, '4').weeklyMinutes, '200')
+  assert.equal(resetAsyncEstimate(custom).weeklyMinutes, '180')
+  assert.equal(estimatedWeeklyMinutes('5'), '300')
+  const restored = setNoScheduledMeetingTime(custom, false)
+  assert.equal(restored.weeklyMinutes, '250')
+  assert.equal(restored.asyncMinutes, '200')
+  const back = setNoScheduledMeetingTime(restored, true)
+  assert.equal(back.weeklyMinutes, '200')
+  assert.equal(back.estimateOverridden, true)
+
+  const mixed = toTermResult({
+    tuition: '12000',
+    weeks: '10',
+    courses: [
+      scheduled,
+      {
+        id: 'b',
+        name: 'Online',
+        weeklyMinutes: '200',
+        credits: '3',
+        noScheduledMeetingTime: true,
+        manualWeeklyMinutes: '90',
+        asyncMinutes: '200',
+        estimateOverridden: true,
+      },
+    ],
+  })
+  assert.ok(mixed)
+  assert.equal(mixed.scheduledWeeklyMinutes, 250)
+  assert.equal(mixed.asyncWeeklyMinutes, 200)
+  assert.equal(mixed.weeklyMinutes, 450)
+  assert.equal(mixed.courses[1].async, true)
+  assert.equal(mixed.averageCostPerCredit, 12000 / 8)
+  assert.equal(mixed.minuteTuition, 12000 / (450 * 10))
+  assert.ok(mixed.hourlyTuition !== null && mixed.minuteTuition !== null)
+  assert.ok(Math.abs(mixed.hourlyTuition - mixed.minuteTuition * 60) < 1e-9)
+  const mixedTotal = mixed.courses.reduce((sum, course) => sum + course.allocation, 0)
+  assert.ok(Math.abs(mixedTotal - 12000) < 1e-9)
+  assert.equal(effectiveWeeklyMinutes({ id: 'b', name: 'Online', weeklyMinutes: 200, credits: 3, noScheduledMeetingTime: true }), 200)
+
+  const online = toTermResult({
+    tuition: '12000',
+    weeks: '10',
+    courses: [
+      {
+        id: 'b',
+        name: 'Online',
+        weeklyMinutes: '300',
+        credits: '5',
+        noScheduledMeetingTime: true,
+        manualWeeklyMinutes: '',
+        asyncMinutes: '300',
+        estimateOverridden: false,
+      },
+    ],
+  })
+  assert.ok(online)
+  assert.equal(online.weeklyMinutes, 300)
+  assert.equal(online.hourlyTuition, 240)
+  assert.equal(online.averageCostPerCredit, 2400)
+  assert.equal(online.hasAsync, true)
+  assert.equal(online.scheduledWeeklyMinutes, 0)
+  assert.ok(Math.abs(online.courses[0].allocation - 12000) < 1e-9)
+  assert.ok(online.minuteTuition !== null)
+  assert.equal(tuitionForElapsed(60_000, online.minuteTuition), online.minuteTuition)
+
+  const facts = termFacts(mixed)
+  assert.equal(facts.length, 5)
+  assert.equal(facts[0].title, 'Online')
+  assert.equal(facts[1].title, 'Calc')
+  assert.equal(facts[2].title, 'Calc')
+  assert.match(facts[3].detail, /10 minutes/)
+  assert.match(facts[4].detail, /5 minutes/)
+  assert.equal(facts[3].title, formatMoney((12000 / 4500) * 10))
+
+  const tied = calculateTerm(1000, 10, [
+    { id: 'a', name: 'Alpha Seminar', weeklyMinutes: 120, credits: 3 },
+    { id: 'b', name: 'Beta Seminar', weeklyMinutes: 120, credits: 3 },
+  ])
+  assert.ok(tied)
+  const tiedFacts = termFacts(tied)
+  assert.equal(tiedFacts[0].title, 'Alpha Seminar and Beta Seminar')
+  assert.match(tiedFacts[2].detail, /each/)
+
+  const emptyTime = calculateTerm(1200, 10, [{ id: 'z', name: 'Wait', weeklyMinutes: 0, credits: 3 }])
+  assert.ok(emptyTime)
+  assert.equal(emptyTime.hasTime, false)
+  assert.equal(emptyTime.hourlyTuition, null)
+  assert.equal(emptyTime.minuteTuition, null)
+  assert.equal(emptyTime.averageCostPerCredit, 400)
+  assert.equal(emptyTime.tuitionPerWeek, 120)
+  assert.equal(calculateTerm(100, 10, [{ id: 'z', name: 'Wait', weeklyMinutes: -5, credits: 3 }]), null)
 })
