@@ -3,7 +3,6 @@ import type { Answers, Screen, StepIndex } from '../types.ts'
 
 const DRAFT_KEY = 'tuition-monster-draft'
 const PROFILE_KEY = 'tuition-monster-profile'
-const TIMER_KEY = 'tuition-monster-timers'
 const SESSION_KEY = 'tuition-monster-session'
 
 export type DraftRecord = {
@@ -79,13 +78,6 @@ export function loadProfile(): Answers | null {
 
 export function saveProfile(answers: Answers) {
   local()?.setItem(PROFILE_KEY, JSON.stringify(answers))
-}
-
-export function clearStoredAnswers() {
-  const store = local()
-  store?.removeItem(DRAFT_KEY)
-  store?.removeItem(PROFILE_KEY)
-  store?.removeItem(TIMER_KEY)
 }
 
 export function loadSession(): SessionRecord | null {

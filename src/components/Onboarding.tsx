@@ -11,10 +11,10 @@ import {
 import type { Answers, FieldErrors, StepIndex } from '../types.ts'
 import { Puppy, type PuppyMood } from './Puppy.tsx'
 
-const STEPS: Record<StepIndex, { title: string; mood: PuppyMood }> = {
-  1: { title: 'How much did you pay?', mood: 'hungry' },
-  2: { title: 'How long is your term?', mood: 'curious' },
-  3: { title: 'What are you studying?', mood: 'mischief' },
+const STEPS: Record<StepIndex, { title: string; mood: PuppyMood; face: string }> = {
+  1: { title: 'How much did you pay this term?', mood: 'idle', face: 'puppy--ask' },
+  2: { title: 'How long is your term?', mood: 'idle', face: 'puppy--wink' },
+  3: { title: 'What are you studying?', mood: 'idle', face: 'puppy--spark' },
 }
 
 type OnboardingProps = {
@@ -174,13 +174,13 @@ export function Onboarding({ answers, step, onAnswers, onStep, onComplete, onHom
           {step === 1 && (
             <div className="field">
               <label className="sr-only" htmlFor="tuition">
-                Total tuition (USD)
+                Tuition paid (USD)
               </label>
               <input
                 id="tuition"
                 inputMode="decimal"
                 autoComplete="off"
-                placeholder="Total tuition (USD)"
+                placeholder="Tuition paid (USD) e.g. 15000"
                 value={answers.tuition}
                 aria-invalid={errors.tuition ? true : undefined}
                 aria-describedby={errors.tuition ? 'tuition-error' : undefined}
@@ -378,7 +378,7 @@ export function Onboarding({ answers, step, onAnswers, onStep, onComplete, onHom
           </div>
         </form>
         <aside className="mascot">
-          <Puppy mood={copy.mood} />
+          <Puppy mood={copy.mood} className={copy.face} />
         </aside>
       </div>
     </div>

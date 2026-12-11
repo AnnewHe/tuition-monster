@@ -61,7 +61,7 @@ export function FactStack({ result }: FactStackProps) {
       <div className="facts-board__stage">
         <div className="facts-pile">
           <div className="facts-pile__backs" aria-hidden="true">
-            <div className={`facts-card facts-card--back facts-card--back2 ${tone === 'blue' ? 'is-lavender' : 'is-blue'}`} />
+            <div className={`facts-card facts-card--back facts-card--back2 is-${tone}`} />
             <div className={`facts-card facts-card--back facts-card--back1 ${tone === 'blue' ? 'is-lavender' : 'is-blue'}`} />
           </div>
           <button
@@ -70,9 +70,9 @@ export function FactStack({ result }: FactStackProps) {
             onClick={advance}
             aria-label={`${front.kicker}. Next card.`}
           >
-            <p>{front.kicker}</p>
+            <p className="facts-card__heading">{front.kicker}</p>
             <h3>{front.title}</h3>
-            <p>{front.detail}</p>
+            <p className="facts-card__detail">{front.detail}</p>
           </button>
         </div>
         <button type="button" className="facts-dog" onClick={advance} aria-label="Next card">

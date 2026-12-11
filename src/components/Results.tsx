@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AIRPODS_PRO_PRICE_USD, COFFEE_PRICE_USD, IPHONE_DUO_PRICE_USD } from '../config/equivalents.ts'
+import { AIRPODS_PRO_PRICE_USD, COFFEE_PRICE_USD } from '../config/equivalents.ts'
 import type { CourseBreakdown, TermResult } from '../lib/calculations.ts'
 import {
   formatClassroomSpan,
@@ -41,7 +41,7 @@ export function Results({ result, onEdit, onStartTimer, onHome }: ResultsProps) 
   const creditCoffees = result.averageCostPerCredit / COFFEE_PRICE_USD
   const hourCoffees = result.hourlyTuition === null ? null : result.hourlyTuition / COFFEE_PRICE_USD
   const weekBuds = result.tuitionPerWeek / AIRPODS_PRO_PRICE_USD
-  const termPhones = result.totalTuition / IPHONE_DUO_PRICE_USD
+  const phoneCount = result.totalTuition / 2000
 
   return (
     <article className="results">
@@ -98,12 +98,12 @@ export function Results({ result, onEdit, onStartTimer, onHome }: ResultsProps) 
         </aside>
         <div>
           <h2 id="term-title" className="type-h1">
-            Your entire term costs you...
+            Your tuition could buy...
           </h2>
           <p className="hero-figure" data-testid="term-tuition">
-            {formatMoney(result.totalTuition)}
+            {formatQuantity(phoneCount)}
           </p>
-          <p className="compare-line">≈ {equivalentCount(termPhones, 'iPhone Duo', 'iPhone Duos')}</p>
+          <p className="phone-formula">≈ {formatMoney(result.totalTuition)} / $2,000 per iPhone Duo</p>
         </div>
       </section>
 
@@ -212,6 +212,7 @@ function AllocationChart({
   totalTuition: number
 }) {
   const [activeId, setActiveId] = useState<string | null>(null)
+  const [keyFocusId, setKeyFocusId] = useState<string | null>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const pointerRef = useRef<string>('mouse')
   const slices = useMemo(() => buildSlices(courses), [courses])
@@ -223,7 +224,14 @@ function AllocationChart({
       if (!stageRef.current?.contains(event.target as Node)) setActiveId(null)
     }
     document.addEventListener('pointerdown', dismiss)
-    return () => document.removeEventListener('pointerdown', dismiss)
+    function markKeyboard(event: KeyboardEvent) {
+      if (event.key === 'Tab') pointerRef.current = 'key'
+    }
+    window.addEventListener('keydown', markKeyboard)
+    return () => {
+      document.removeEventListener('pointerdown', dismiss)
+      window.removeEventListener('keydown', markKeyboard)
+    }
   }, [])
 
   return (
@@ -238,7 +246,7 @@ function AllocationChart({
                 fill={activeId === slice.id ? slice.hover : slice.fill}
                 className="donut__slice"
                 stroke="#262626"
-                strokeWidth="1.5"
+                strokeWidth={keyFocusId === slice.id ? 3.25 : 1.5}
                 tabIndex={0}
                 role="button"
                 aria-label={`${sliceLabel(slice)}, ${formatPercent(slice.share)}, ${formatMoney(slice.allocation)}`}
@@ -255,8 +263,14 @@ function AllocationChart({
                   if (pointerRef.current === 'mouse') return
                   setActiveId((current) => (current === slice.id ? null : slice.id))
                 }}
-                onFocus={() => setActiveId(slice.id)}
-                onBlur={() => setActiveId(null)}
+                onFocus={() => {
+                  setActiveId(slice.id)
+                  setKeyFocusId(pointerRef.current === 'key' ? slice.id : null)
+                }}
+                onBlur={() => {
+                  setActiveId(null)
+                  setKeyFocusId((current) => (current === slice.id ? null : current))
+                }}
               />
             ))}
           </svg>

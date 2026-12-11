@@ -7,7 +7,6 @@ import { Results } from './components/Results.tsx'
 import { Shell } from './components/Shell.tsx'
 import { emptyAnswers, toTermResult } from './lib/answers.ts'
 import {
-  clearStoredAnswers,
   loadDraft,
   loadProfile,
   loadSession,
@@ -78,32 +77,19 @@ export default function App() {
     setScreen('results')
   }
 
-  function openResults() {
-    if (result) {
-      setScreen('results')
-      return
-    }
-    if (profile && savedResult) {
-      setAnswers(profile)
-      setStep(1)
-      setScreen('results')
-    }
-  }
-
-  function clearSaved() {
-    clearStoredAnswers()
-    const fresh = emptyAnswers()
-    setAnswers(fresh)
-    setProfile(null)
+  function openSavedReceipt() {
+    if (!profile || !savedResult) return
+    setAnswers(profile)
     setStep(1)
+    setScreen('results')
   }
 
   return (
     <Shell screen={screen} onHome={goHome} onAbout={() => confirmLeave(() => setScreen('about'))}>
       {screen === 'landing' && (
-        <Landing canSeeResults={Boolean(result || savedResult)} onStart={startOnboarding} onResults={openResults} />
+        <Landing canSeeResults={savedResult !== null} onStart={startOnboarding} onResults={openSavedReceipt} />
       )}
-      {screen === 'about' && <About onStart={startOnboarding} onClear={clearSaved} />}
+      {screen === 'about' && <About onHome={goHome} />}
       {screen === 'onboarding' && (
         <Onboarding
           answers={answers}

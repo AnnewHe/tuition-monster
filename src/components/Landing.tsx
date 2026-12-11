@@ -22,7 +22,7 @@ export function Landing({ canSeeResults, onStart, onResults }: LandingProps) {
         {canSeeResults && (
           <p className="hero__return">
             <button type="button" className="text-btn" onClick={onResults}>
-              View My Last Receipt
+              Last receipt
             </button>
           </p>
         )}

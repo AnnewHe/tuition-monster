@@ -378,13 +378,46 @@ main {
 }
 
 .about {
-  max-width: 40rem;
+  max-width: 68rem;
   padding: 1rem 0 3rem;
 }
 
+.about__layout {
+  display: grid;
+  gap: 2.5rem;
+  align-items: center;
+}
+
 .about h1 {
-  margin: 0 0 1.2rem;
+  width: fit-content;
   max-width: 16ch;
+  margin: 0 0 1.4rem;
+  padding-bottom: 0.2rem;
+  border-bottom: 3px solid var(--color-lavender);
+}
+
+.about em {
+  font-style: italic;
+  font-weight: var(--weight-bold);
+}
+
+.mark-gold,
+.mark-lavender {
+  padding: 0 0.18em;
+  border-radius: 0.15em;
+}
+
+.mark-gold {
+  background: var(--color-gold);
+}
+
+.mark-lavender {
+  background: var(--color-lavender);
+}
+
+.about__art svg {
+  width: min(100%, 340px);
+  margin: 0 auto;
 }
 
 .wizard {
@@ -886,9 +919,61 @@ main {
 }
 
 .puppy__eyes-happy,
+.puppy__eyes-star,
+.puppy__wink,
 .puppy__mouth-open,
-.puppy__tongue {
+.puppy__mouth-o,
+.puppy__mouth-eager,
+.puppy__tongue,
+.puppy__tongue-eager,
+.puppy__deco,
+.puppy__coins,
+.puppy__coin-back,
+.puppy__tail-feast {
   display: none;
+}
+
+.puppy--ask .puppy__mouth-closed,
+.puppy--wink .puppy__mouth-closed,
+.puppy--spark .puppy__mouth-closed,
+.puppy--feast .puppy__mouth-closed {
+  display: none;
+}
+
+.puppy--ask .puppy__deco-ask,
+.puppy--ask .puppy__mouth-o,
+.puppy--wink .puppy__deco-pop,
+.puppy--wink .puppy__wink,
+.puppy--wink .puppy__mouth-eager,
+.puppy--wink .puppy__tongue-eager,
+.puppy--spark .puppy__deco-spark,
+.puppy--spark .puppy__eyes-star,
+.puppy--spark .puppy__mouth-open,
+.puppy--feast .puppy__coins,
+.puppy--feast .puppy__coin-back,
+.puppy--feast .puppy__tail-feast,
+.puppy--feast .puppy__mouth-open,
+.puppy--feast .puppy__eyes-happy {
+  display: block;
+}
+
+.puppy--ask .puppy__coin,
+.puppy--wink .puppy__coin,
+.puppy--wink .puppy__eye-right,
+.puppy--spark .puppy__eyes-open,
+.puppy--feast .puppy__eyes-open,
+.puppy--feast .puppy__coin,
+.puppy--feast .puppy__tail {
+  display: none;
+}
+
+.puppy--eager .puppy__mouth-closed {
+  display: none;
+}
+
+.puppy--eager .puppy__mouth-eager,
+.puppy--eager .puppy__tongue-eager {
+  display: block;
 }
 
 .puppy--happy .puppy__eyes-open {
@@ -1041,6 +1126,11 @@ main {
   transition: fill 180ms ease;
 }
 
+.donut__slice:focus,
+.donut__slice:focus-visible {
+  outline: none;
+}
+
 .annotation-line {
   position: absolute;
   inset: 0;
@@ -1152,6 +1242,14 @@ main {
   font-size: clamp(44px, 17cqi, 112px);
 }
 
+.phone-formula {
+  margin: 0.15rem 0 0;
+  font-size: var(--type-body);
+  font-weight: 400;
+  line-height: var(--lh-body);
+  text-align: left;
+}
+
 .money .hero-figure,
 .money .compare-line,
 .money h1,
@@ -1260,6 +1358,10 @@ main {
   transition: background-color 180ms ease, transform 220ms ease, opacity 220ms ease;
 }
 
+.facts-card.is-blue {
+  background: var(--color-blue);
+}
+
 .facts-card.is-lavender {
   background: var(--color-lavender);
 }
@@ -1279,6 +1381,14 @@ main {
 
 .facts-card p {
   margin: 0;
+}
+
+.facts-card__heading {
+  font-weight: 700;
+}
+
+.facts-card__detail {
+  font-weight: 400;
 }
 
 .facts-card h3 {
@@ -1306,9 +1416,10 @@ main {
 }
 
 .facts-nav {
-  display: grid;
-  grid-template-columns: 2.5rem 1fr 2.5rem;
+  display: flex;
+  justify-content: center;
   align-items: center;
+  gap: 1rem;
   width: min(100%, 28rem);
   margin-top: 0.25rem;
 }
@@ -1324,10 +1435,6 @@ main {
   font-size: 1.75rem;
   line-height: 1;
   cursor: pointer;
-}
-
-.facts-chevron:last-child {
-  justify-self: end;
 }
 
 .facts-count {
@@ -1584,7 +1691,7 @@ main {
   grid-column: 1 / -1;
 }
 
-.about__clear {
+.about__home {
   margin-top: 1.4rem;
 }
 
@@ -1711,8 +1818,9 @@ main {
     grid-template-columns: 1.15fr 0.85fr;
   }
 
-  .onboard {
-    grid-template-columns: minmax(0, 40rem) minmax(12rem, 18rem);
+  .onboard,
+  .about__layout {
+    grid-template-columns: minmax(0, 40rem) minmax(12rem, 20rem);
     gap: 3.5rem;
   }
 
